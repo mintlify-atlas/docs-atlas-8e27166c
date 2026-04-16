@@ -1,0 +1,103 @@
+---
+title: "wallet-drainer command reference"
+description: "Complete reference for the wallet-drainer CLI command — syntax, positional arguments, and flags with default values and usage examples."
+---
+
+The `wallet-drainer` command is the single entry point for the EVM Emergency wallet drainer. After installing the package you can invoke it with `npx wallet-drainer`, or directly as `wallet-drainer` once the package is built and its `bin` entry is on your `PATH`.
+
+## Syntax
+
+```bash
+wallet-drainer <emergency_address> [private_key] [options]
+```
+
+## Positional arguments
+
+<ParamField path="emergency_address" type="string" required>
+  The safe address that will receive all drained funds. This is the wallet you
+  control and want the native assets sent to.
+</ParamField>
+
+<ParamField path="private_key" type="string">
+  The private key of the compromised wallet to drain. Optional — you can supply
+  the key via `--file` instead. Exactly one of `private_key` or `--file` must
+  be provided.
+</ParamField>
+
+## Options
+
+<ParamField query="--file" type="string" default='""'>
+  **Alias: `-f`**
+
+  Path to a plain-text file containing the private key. The file path and its
+  contents are both trimmed of leading and trailing whitespace before use. Use
+  this instead of passing the key inline to keep it out of your shell history.
+</ParamField>
+
+<ParamField query="--chain" type="string" default='"ethereum"'>
+  **Alias: `-c`**
+
+  The chain to drain funds from. The value must exactly match one of the
+  registered chain names. See [Supported chains](/configuration/supported-chains)
+  for the full list of valid names.
+
+  <Warning>
+    The default value `"ethereum"` does not match any built-in chain entry.
+    Always pass an explicit `--chain` value from the supported list.
+  </Warning>
+</ParamField>
+
+<ParamField query="--rpc" type="string" default='""'>
+  **Alias: `-r`**
+
+  A custom JSON-RPC endpoint URL intended to override the built-in RPC URL for
+  the selected chain.
+
+  <Note>
+    This flag is parsed by the CLI but is not yet wired into the chain
+    connection logic. In the current version the built-in RPC from the chain
+    config is always used regardless of this value.
+  </Note>
+</ParamField>
+
+<ParamField query="--tokens" type="boolean" default="false">
+  **Alias: `-t`**
+
+  When set, the tool will attempt to drain ERC-20 tokens in addition to the
+  native gas token. This flag is reserved for future use and is not yet
+  implemented.
+</ParamField>
+
+<ParamField query="--verbose" type="boolean" default="false">
+  **Alias: `-v`**
+
+  Enables verbose logging. Prints additional debug output including estimated
+  gas prices, total transaction cost, and the source wallet address.
+</ParamField>
+
+<ParamField query="--help" type="boolean">
+  Prints the help text describing all arguments and options, then exits.
+</ParamField>
+
+## Examples
+
+The following examples show the most common invocation patterns.
+
+<CodeGroup>
+
+```bash Basic drain with inline private key
+wallet-drainer 0xYourSafeAddress 0xYourCompromisedPrivateKey --chain mumbai
+```
+
+```bash Drain using a key file
+wallet-drainer 0xYourSafeAddress --file ./compromised.key --chain avalanche-fuji
+```
+
+```bash Verbose logging with a custom RPC endpoint
+wallet-drainer 0xYourSafeAddress --file ./compromised.key \
+  --chain optimism-goerli \
+  --rpc https://your-custom-rpc.example.com \
+  --verbose
+```
+
+</CodeGroup>

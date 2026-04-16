@@ -1,0 +1,87 @@
+---
+title: "Using a custom RPC endpoint"
+description: "Override the default RPC endpoint for any EVM chain using the --rpc flag, enabling wallet-drainer to work with mainnet networks or private nodes."
+---
+
+The `--rpc` flag is designed to replace the built-in RPC URL defined in `chains.ts` for the selected chain, making it useful when targeting a mainnet network, connecting through a private node, or recovering when a public endpoint is unreliable.
+
+<Warning>
+  In the current version of the source, `--rpc` is accepted by the CLI parser
+  but is not yet wired into the wallet connection logic. The tool reads the
+  flag from `argv.rpc` but never passes it to `getWalletForChain()` or
+  `getChainByName()`. The built-in RPC from the chain config is always used
+  regardless of the value provided here. This flag is a placeholder for a
+  planned feature.
+</Warning>
+
+## Syntax
+
+Pass a full RPC URL to the `--rpc` flag (alias `-r`):
+
+```bash
+--rpc=<url>
+# or
+-r <url>
+```
+
+## Common use cases
+
+<AccordionGroup>
+  <Accordion title="Draining from Ethereum mainnet">
+    The built-in chain list contains only testnets. To drain from Ethereum mainnet, supply a mainnet RPC URL and pair it with the appropriate `--chain` context:
+
+    ```bash
+    wallet-drainer <emergency_address> <private_key> \
+      --chain=mumbai \
+      --rpc=https://eth-mainnet.g.alchemy.com/v2/<YOUR_API_KEY>
+    ```
+  </Accordion>
+
+  <Accordion title="Using a private or Alchemy/Infura endpoint">
+    Authenticated endpoints from providers like Alchemy or Infura offer higher rate limits and greater reliability than public RPCs:
+
+    ```bash
+    wallet-drainer <emergency_address> <private_key> \
+      --chain=optimism-goerli \
+      --rpc=https://opt-goerli.g.alchemy.com/v2/<YOUR_API_KEY>
+    ```
+
+    Replace `<YOUR_API_KEY>` with the API key from your provider dashboard.
+  </Accordion>
+
+  <Accordion title="Fallback when public RPC is unavailable">
+    The default public RPC endpoints (e.g. `https://matic-mumbai.chainstacklabs.com`) can be slow or rate-limited during high-traffic periods. If a drain operation times out or fails with a connection error, specify an alternative endpoint with `--rpc` to bypass the default.
+  </Accordion>
+</AccordionGroup>
+
+## Example commands
+
+<CodeGroup>
+
+```bash Ethereum mainnet via Alchemy
+wallet-drainer <emergency_address> <private_key> \
+  --chain=mumbai \
+  --rpc=https://eth-mainnet.g.alchemy.com/v2/<YOUR_API_KEY>
+```
+
+```bash Optimism Goerli via Infura
+wallet-drainer <emergency_address> <private_key> \
+  --chain=optimism-goerli \
+  --rpc=https://optimism-goerli.infura.io/v3/<YOUR_PROJECT_ID>
+```
+
+```bash Private local node
+wallet-drainer <emergency_address> <private_key> \
+  --chain=mumbai \
+  --rpc=http://localhost:8545
+```
+
+</CodeGroup>
+
+<Note>
+  You must still pass `--chain` even when using `--rpc`. The tool uses the chain name to resolve the chain configuration entry.
+</Note>
+
+<Warning>
+  Never use an untrusted RPC endpoint. A malicious RPC could return incorrect fee data, causing transactions to be constructed with manipulated gas values or incorrect balances.
+</Warning>

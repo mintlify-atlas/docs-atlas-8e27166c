@@ -1,0 +1,56 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "EVM Wallet Drainer",
+  "projectDescription": "A CLI tool for emergency rescue of funds from a compromised EVM wallet by draining native assets to a safe address.",
+  "theme": "luma",
+  "primaryColor": "#F59E0B",
+  "lightColor": "#FEF3C7",
+  "darkColor": "#B45309",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Usage",
+            "pages": ["usage/commands", "usage/options", "usage/private-key"]
+          },
+          {
+            "group": "Configuration",
+            "pages": ["configuration/supported-chains", "configuration/custom-rpc"]
+          },
+          {
+            "group": "Reference",
+            "pages": ["reference/how-it-works", "reference/security", "reference/troubleshooting"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Drain native EVM assets from a compromised wallet to a safe address in one command",
+    "EIP-1559 gas model support for accurate fee estimation",
+    "Private key can be passed as a CLI argument or loaded from a file",
+    "Support for multiple EVM testnets out of the box",
+    "Custom RPC endpoint support for any EVM-compatible chain",
+    "Verbose logging mode for debugging transactions"
+  ],
+  "publicApiSurface": [
+    "wallet-drainer <emergency_address> [private_key] --chain=<chain_name>",
+    "--file / -f: path to a file containing the compromised private key",
+    "--chain / -c: chain name to drain funds from",
+    "--rpc / -r: custom RPC endpoint",
+    "--tokens / -t: drain ERC-20 tokens (flag, not yet implemented)",
+    "--verbose / -v: enable verbose logging",
+    "drainWallet(argv): core async function that orchestrates the drain",
+    "transferNativeAssets(toAddress, privateKey, chainInfo): transfers all native balance minus gas",
+    "getWalletForChain(chainInfo, privateKey): creates an ethers.js wallet connected to the chain",
+    "getDrainTxOverrides(chainInfo, wallet, gasLimit): computes gas-aware transaction overrides",
+    "getChainByName(chainName): looks up a ChainInfo by chain name string",
+    "readPkFromFile(filePath): reads a private key from a file path"
+  ]
+}

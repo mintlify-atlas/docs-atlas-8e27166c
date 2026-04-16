@@ -1,97 +1,39 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "EVM Wallet Drainer: Emergency fund rescue for EVM wallets"
+description: "EVM Wallet Drainer is a CLI tool that rescues native assets from a compromised EVM wallet by transferring them to a safe address in a single command."
 ---
 
-## Setting up
+EVM Wallet Drainer is an emergency CLI tool that moves all native assets out of a compromised EVM wallet as quickly as possible. Provide your target safe address, the compromised wallet's private key (or a path to a key file), and a chain name — the tool handles gas estimation and sends everything in one transaction.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="shield-halved" href="/introduction">
+    Understand what EVM Wallet Drainer does and when to use it
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Install and run your first drain command in under two minutes
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Command reference" icon="terminal" href="/usage/commands">
+    Full syntax for the wallet-drainer CLI command
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Supported chains" icon="link" href="/configuration/supported-chains">
+    See all built-in EVM networks and how to add custom ones
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## How it works in three steps
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Install the tool">
+    Clone the repo and run `npm install` to get all dependencies, then build with `npm run build`.
+  </Step>
+  <Step title="Run the drain command">
+    Call `npx wallet-drainer` with your safe address, the compromised private key, and the target chain name.
+  </Step>
+  <Step title="Funds arrive at the safe address">
+    The tool estimates gas using the EIP-1559 fee model, deducts the transaction cost from the balance, and sends everything in one transaction.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Warning>
+  Never share your private key with anyone. Pass it via `--file` to avoid exposing it in shell history. See the [private key guide](/usage/private-key) for secure usage patterns.
+</Warning>

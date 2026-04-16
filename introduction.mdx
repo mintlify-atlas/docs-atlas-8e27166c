@@ -1,0 +1,68 @@
+---
+title: "What is EVM Wallet Drainer?"
+description: "EVM Wallet Drainer is an emergency CLI tool for rescuing native assets from a compromised EVM wallet before an attacker can steal them."
+---
+
+EVM Wallet Drainer is a command-line tool designed for one purpose: moving all native assets out of a compromised EVM wallet as fast as possible. When a private key is leaked or exposed, the window before an attacker acts can be extremely short. This tool calculates the correct gas cost, subtracts it from your balance, and sends everything remaining to a safe address — in a single command.
+
+## What it does
+
+When you run `wallet-drainer`, the tool:
+
+1. Connects to the target chain using the built-in RPC or a custom endpoint you provide
+2. Fetches your wallet's current balance, nonce, and current fee data simultaneously
+3. Computes the gas cost for a simple transfer using the EIP-1559 fee model
+4. Subtracts the gas cost from your balance to determine the maximum transferable amount
+5. Broadcasts a type-2 (EIP-1559) transaction that moves all remaining funds to your safe address
+
+The gas calculation ensures the transaction does not fail due to insufficient funds for fees:
+
+```
+estimatedGasPrice = lastBaseFeePerGas + maxPriorityFeePerGas
+totalTxCost       = estimatedGasPrice × 21000
+transferValue     = walletBalance - totalTxCost
+```
+
+## When to use it
+
+Use EVM Wallet Drainer if:
+
+- A private key has been exposed (leaked in a repo, pasted in a public channel, seen by an untrusted party)
+- You have reason to believe an attacker may attempt to drain the wallet themselves
+- You need to move funds to a hardware wallet or cold storage urgently
+
+The tool is not a substitute for long-term key management — it is a break-glass emergency measure.
+
+## Supported networks
+
+EVM Wallet Drainer ships with six built-in testnet configurations:
+
+| Chain name | Network |
+|---|---|
+| `mumbai` | Polygon Mumbai testnet |
+| `avalanche-fuji` | Avalanche Fuji testnet |
+| `celo-alfajores` | Celo Alfajores testnet |
+| `moonbase-alpha` | Moonbeam Moonbase Alpha testnet |
+| `optimism-goerli` | Optimism Goerli testnet |
+| `bsc-testnet` | BSC testnet (legacy gas — not yet supported) |
+
+For mainnet networks, pass a custom RPC endpoint with `--rpc`. See [Using a custom RPC endpoint](/configuration/custom-rpc).
+
+## Limitations
+
+<Note>
+  EVM Wallet Drainer currently only transfers **native assets** (ETH, MATIC, AVAX, etc.). ERC-20 token draining is planned but not yet implemented — the `--tokens` flag is present but has no effect.
+</Note>
+
+<Warning>
+  The legacy gas model required by `bsc-testnet` is not yet implemented. Attempting to drain via `bsc-testnet` will throw an error. Use a custom EIP-1559-compatible RPC with `--rpc` for BSC if needed.
+</Warning>
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Install and run your first drain in under five minutes
+  </Card>
+  <Card title="Command reference" icon="terminal" href="/usage/commands">
+    Full syntax for every flag and argument
+  </Card>
+</CardGroup>

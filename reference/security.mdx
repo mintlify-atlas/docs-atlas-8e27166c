@@ -1,0 +1,53 @@
+---
+title: "Security considerations for wallet rescue"
+description: "Key security practices when using EVM Wallet Drainer — protecting your private key, choosing safe RPC endpoints, and acting quickly in an emergency."
+---
+
+EVM Wallet Drainer handles one of the most sensitive operations possible: constructing and signing a transaction that transfers every spendable wei out of a wallet using its raw private key. The tool does no key management, no encryption, and no confirmation prompts. How you supply the private key and which address you target are entirely your responsibility.
+
+## Private key exposure risks
+
+Passing the private key as a positional argument is the fastest option, but it leaves a record in several places:
+
+- **Shell history** — most shells (bash, zsh, fish) append every command to a history file. An attacker with read access to `~/.bash_history` or `~/.zsh_history` can recover the key after the fact.
+- **Process list** — while the Node.js process is running, the full command line is visible to any user who can run `ps aux` on the same machine.
+- **Clipboard** — if you copy the key to paste it into a terminal, it remains in the clipboard until overwritten.
+
+<Tip>
+  Use `--file` (`-f`) instead of the positional `private_key` argument. Write the key to a temporary file, restrict its permissions with `chmod 600 /path/to/keyfile`, run the tool, and then delete the file immediately. This keeps the key out of shell history entirely.
+
+  ```bash
+  echo "0xYOUR_PRIVATE_KEY" > /tmp/pk.txt
+  chmod 600 /tmp/pk.txt
+  wallet-drainer <emergency_address> --file /tmp/pk.txt --chain mumbai
+  rm /tmp/pk.txt
+  ```
+</Tip>
+
+## Choosing a safe receiving address
+
+`emergency_address` is the only destination the tool will ever send funds to. There is no confirmation step and no undo.
+
+<Warning>
+  On-chain transactions are irreversible. Sending funds to a wrong or inaccessible address results in permanent loss. Verify `emergency_address` character-by-character before running the command. Copy it from a trusted source, not from a clipboard you do not control.
+</Warning>
+
+Before running in a real emergency, consider doing a dry run on a testnet (for example, `mumbai` or `avalanche-fuji`) with a throwaway wallet to confirm the address resolves correctly and the transfer succeeds.
+
+## RPC endpoint safety
+
+By default the tool uses the built-in RPC URL for the chosen chain. You can override it with `--rpc`. The RPC endpoint affects what fee data and balance figures the tool receives.
+
+<Note>
+  A malicious RPC can return inflated fee data, causing `transferValue` to be calculated incorrectly — but it cannot steal funds on its own. The private key never leaves the local machine; the RPC only sees a pre-signed transaction. The worst a compromised RPC can do is make the transaction fail or cause you to over-pay in gas.
+</Note>
+
+Only use RPC endpoints you control or those from established, reputable providers. Avoid pasting RPC URLs from untrusted sources in forum posts or support chats.
+
+## Time vs. security trade-off
+
+In a genuine emergency — where an attacker already has partial access to a compromised wallet — speed is critical. Every second of delay increases the chance the attacker drains the wallet first.
+
+The `--file` pattern described above provides a reasonable balance: it avoids shell history exposure with only a few extra seconds of setup. Writing the key to a RAM-backed temporary filesystem (such as `/dev/shm` on Linux) reduces the risk of the file persisting to disk if the system loses power before you delete it.
+
+Do not let the goal of a perfect security setup prevent you from acting. A fast transfer to a safe address is better than losing funds while preparing an ideal environment.

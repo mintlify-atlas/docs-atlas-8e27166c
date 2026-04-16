@@ -1,0 +1,125 @@
+---
+title: "CLI options and flags explained"
+description: "Detailed explanation of every wallet-drainer flag — when to use each option, accepted values, default behavior, and interaction between flags."
+---
+
+All `wallet-drainer` options are parsed by [yargs](https://yargs.js.org/). Every flag has a single-character alias and a sensible default. To print a summary of all available options directly in your terminal, run:
+
+```bash
+wallet-drainer --help
+```
+
+The sections below explain when and why to use each flag.
+
+---
+
+## Private key input
+
+The private key of the compromised wallet can be supplied in two ways: as the optional `private_key` positional argument, or via the `--file` / `-f` flag pointing to a plain-text file. Exactly one of the two must be provided — if neither is given the tool throws `Error: Invalid pk` and exits.
+
+<CodeGroup>
+
+```bash Inline argument
+wallet-drainer 0xSafeAddress 0xYourPrivateKey --chain mumbai
+```
+
+```bash Key file
+wallet-drainer 0xSafeAddress --file ./compromised.key --chain mumbai
+```
+
+</CodeGroup>
+
+When both are supplied, the inline `private_key` argument takes precedence because of how the assignment is evaluated internally (`compromised_pk || readPkFromFile(file)`).
+
+<Note>
+  Using `--file` is strongly recommended. See [Passing your private key
+  securely](/usage/private-key) for a full discussion of the security
+  trade-offs.
+</Note>
+
+---
+
+## Chain selection
+
+The `--chain` / `-c` flag selects which network to connect to. Its value is passed to `getChainByName()`, which does a strict equality match against the registered chain list. The default value defined in the option parser is `"ethereum"`, but the actual list of supported chains does not currently include `ethereum` — always pass an explicit `--chain` value.
+
+The currently registered chain names are:
+
+| Name | Description |
+|---|---|
+| `bsc-testnet` | BSC Testnet |
+| `mumbai` | Mumbai (Polygon testnet) |
+| `avalanche-fuji` | Avalanche testnet Fuji |
+| `celo-alfajores` | Celo Testnet |
+| `moonbase-alpha` | Moonbase Alpha |
+| `optimism-goerli` | Optimism Goerli |
+
+<Warning>
+  Passing any value not in the table above causes `getChainByName()` to throw
+  `Error: Invalid chain name: <value>`. The process exits with an error message.
+  Double-check the chain name for typos before running.
+</Warning>
+
+```bash
+# Valid
+wallet-drainer 0xSafeAddress --file ./pk --chain mumbai
+
+# Invalid — throws "Error: Invalid chain name: polygon"
+wallet-drainer 0xSafeAddress --file ./pk --chain polygon
+```
+
+---
+
+## Custom RPC
+
+The `--rpc` / `-r` flag accepts any JSON-RPC endpoint URL. It is intended to override the built-in RPC URL that ships with the selected chain entry.
+
+```bash
+wallet-drainer 0xSafeAddress --file ./pk \
+  --chain mumbai \
+  --rpc https://polygon-mumbai.g.alchemy.com/v2/YOUR_KEY
+```
+
+<Warning>
+  In the current version of the source, `--rpc` is parsed and stored but is
+  not yet wired into the wallet connection logic. The tool always connects
+  using the built-in RPC URL from the chain config, regardless of the value
+  passed here. This flag is a no-op until the feature is fully implemented.
+</Warning>
+
+<Note>
+  The default value for `--rpc` is an empty string.
+</Note>
+
+---
+
+## Verbose logging
+
+The `--verbose` / `-v` flag routes additional debug information to `console.debug`. With verbose mode on you will see:
+
+- The chain name being used.
+- The estimated max fee per gas (in ETH).
+- The estimated max priority fee per gas (in ETH).
+- The total estimated transaction cost (in ETH).
+- The source wallet address and destination address.
+
+```bash
+wallet-drainer 0xSafeAddress --file ./pk --chain mumbai --verbose
+```
+
+<Note>
+  The default value for `--verbose` is `false`. Without this flag, only errors
+  and the final transfer summary are printed.
+</Note>
+
+---
+
+## Token draining
+
+The `--tokens` / `-t` flag is a boolean that signals intent to drain ERC-20 tokens in addition to the native gas asset. It defaults to `false`.
+
+<Note>
+  Token draining is not yet implemented. Setting `--tokens` currently has no
+  effect on the drain operation. The flag is accepted without error and is
+  reserved for a future release.
+</Note>

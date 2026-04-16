@@ -1,0 +1,71 @@
+---
+title: "How EVM Wallet Drainer works internally"
+description: "A technical walkthrough of the drain process: wallet connection, EIP-1559 gas estimation, balance calculation, and transaction construction using ethers.js."
+---
+
+When you run `wallet-drainer`, the tool resolves your private key, connects to the target chain, fetches live fee data, and constructs an EIP-1559 transfer that moves the maximum spendable balance to your emergency address. Every step is sequential and synchronous from the caller's perspective, though the on-chain data fetches run concurrently inside the gas estimator.
+
+## Execution flow
+
+<Steps>
+  <Step title="Parse CLI arguments">
+    yargs parses the command line via `configureYargs()` in `src/options.ts`. The positional arguments `emergency_address` and `private_key` are extracted alongside named options: `--chain` (`-c`), `--file` (`-f`), `--rpc` (`-r`), `--tokens` (`-t`), and `--verbose` (`-v`).
+  </Step>
+  <Step title="Load private key">
+    If `private_key` was supplied as a positional argument it is used directly. If only `--file` was provided, `readPkFromFile()` in `src/utils.ts` reads the file with UTF-8 encoding and trims leading and trailing whitespace from both the file path and the file contents before returning the key string.
+  </Step>
+  <Step title="Resolve chain">
+    `getChainByName()` in `src/config/chains.ts` performs a strict equality search over the built-in chain list. If the supplied name does not match any entry, it throws `"Invalid chain name: <name>"` immediately. A matched entry provides the chain's `rpc`, `chainId`, `description`, and the optional `legacyGasModel` flag.
+  </Step>
+  <Step title="Connect wallet">
+    `getWalletForChain()` in `src/commands/index.ts` instantiates an `ethers.providers.JsonRpcProvider` using the chain's RPC URL, then wraps it in an `ethers.Wallet` initialised with the private key. The wallet object is the single handle used for all subsequent on-chain reads and the final send.
+  </Step>
+  <Step title="Estimate gas overrides">
+    `getDrainTxOverrides()` in `src/commands/gasEstimator.ts` checks the chain's `legacyGasModel` flag. For EIP-1559 chains it calls `eip1559GasModelOverrides()`, which fetches `balance`, `nonce`, and `feeData` concurrently using `Promise.all`. From the fee data it computes:
+
+    ```
+    estimatedGasPrice = lastBaseFeePerGas + maxPriorityFeePerGas
+    totalTxCost       = estimatedGasPrice × 21000
+    transferValue     = walletBalance - totalTxCost
+    ```
+
+    The function returns an overrides object containing `type`, `value`, `nonce`, `maxFeePerGas`, and `maxPriorityFeePerGas`.
+  </Step>
+  <Step title="Build and log transaction">
+    `transferNativeAssets()` merges the overrides with a fixed `gasLimit` of `21000` and the `to` address to produce the final transaction object. When `--verbose` is active, it logs the transfer amount, sender address, and recipient address.
+
+    <Warning>
+      In the current version of the source, the `wallet.sendTransaction(tx)` call is commented out in `src/commands/index.ts`. The tool constructs the transaction and logs it but **does not broadcast it to the network**. This is a work-in-progress state — the transaction dispatch is pending implementation.
+    </Warning>
+  </Step>
+</Steps>
+
+## Gas estimation formula
+
+The tool never queries a gas oracle directly. Instead it derives the fee cap from the most recent base fee reported by the provider and the priority fee the provider recommends:
+
+```text
+estimatedGasPrice = lastBaseFeePerGas + maxPriorityFeePerGas
+totalTxCost       = estimatedGasPrice × 21000
+transferValue     = walletBalance - totalTxCost
+```
+
+`lastBaseFeePerGas` and `maxPriorityFeePerGas` come from `wallet.getFeeData()`, which calls `eth_feeHistory` on the connected RPC. Both values are `ethers.BigNumber` instances; arithmetic is performed with BigNumber methods to avoid JavaScript integer overflow.
+
+## EIP-1559 transaction fields
+
+The transaction object passed to `wallet.sendTransaction()` contains the following fields:
+
+| Field | Value | Notes |
+|---|---|---|
+| `type` | `2` | Marks the transaction as EIP-1559 |
+| `to` | `emergency_address` | Recipient supplied by the caller |
+| `value` | `walletBalance - totalTxCost` | Net transferable balance in wei |
+| `nonce` | current account nonce | Fetched via `getTransactionCount()` |
+| `maxFeePerGas` | `estimatedGasPrice` | Upper bound the caller will pay per gas unit |
+| `maxPriorityFeePerGas` | `feeData.maxPriorityFeePerGas` | Tip paid to the block proposer |
+| `gasLimit` | `21000` | Fixed for native ETH transfers |
+
+<Note>
+  A `gasLimit` of `21000` is the exact cost of a simple native-asset transfer on EVM chains. ERC-20 token transfers invoke contract bytecode and require a significantly higher gas limit. Token draining is not yet implemented — the `--tokens` flag is accepted by the CLI but has no effect.
+</Note>

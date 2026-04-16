@@ -1,0 +1,37 @@
+---
+title: "Supported EVM chains and network names"
+description: "Complete list of built-in EVM networks in wallet-drainer with chain names, RPC endpoints, chain IDs, and gas model compatibility for each."
+---
+
+The `--chain` flag accepts a chain name string that is resolved internally by `getChainByName()`. Pass one of the six built-in chain names — `bsc-testnet`, `mumbai`, `avalanche-fuji`, `celo-alfajores`, `moonbase-alpha`, or `optimism-goerli` — to configure the target network without supplying a custom RPC.
+
+## Chain reference
+
+| Chain Name | Description | Chain ID | RPC Endpoint | Gas Model |
+|---|---|---|---|---|
+| `bsc-testnet` | BSC Testnet | 4 | https://bsc-testnet.public.blastapi.io | Legacy (not yet supported) |
+| `mumbai` | Mumbai | 5 | https://matic-mumbai.chainstacklabs.com | EIP-1559 |
+| `avalanche-fuji` | Avalanche testnet fuji | 6 | https://api.avax-test.network/ext/bc/C/rpc | EIP-1559 |
+| `celo-alfajores` | Celo Testnet | 14 | https://alfajores-forno.celo-testnet.org | EIP-1559 |
+| `moonbase-alpha` | Moonbase Alpha | 16 | https://rpc.testnet.moonbeam.network | EIP-1559 |
+| `optimism-goerli` | Optimism Goerli | 24 | https://ethereum-goerli.publicnode.com | EIP-1559 |
+
+<Warning>
+  `bsc-testnet` uses a legacy gas model that is not yet implemented. Attempting to drain on this chain will fail. Use a different chain or supply a custom RPC pointing to an EIP-1559-compatible network.
+</Warning>
+
+## Using a chain name
+
+Pass the chain name directly to the `--chain` flag (alias `-c`):
+
+```bash
+wallet-drainer <emergency_address> --chain=mumbai
+```
+
+## Using a custom RPC instead
+
+If none of the built-in chains match your target network, you can override the RPC endpoint entirely. See [Using a custom RPC endpoint](/configuration/custom-rpc) for details.
+
+<Note>
+  All chains listed above are testnets. No mainnet chains are configured out of the box. To drain funds on a mainnet network, use `--rpc` with a mainnet-compatible RPC endpoint.
+</Note>

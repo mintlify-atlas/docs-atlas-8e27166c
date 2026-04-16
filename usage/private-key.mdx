@@ -1,0 +1,101 @@
+---
+title: "Passing your private key securely"
+description: "Two ways to provide a compromised wallet's private key to wallet-drainer — inline argument versus loading from a file — with security trade-offs for each."
+---
+
+When a wallet is compromised, speed matters — but how you pass the private key to `wallet-drainer` has lasting security consequences. The key is a highly sensitive credential. Exposing it beyond the drain operation (in shell history, process listings, or log files) can allow an attacker to track or intercept subsequent transactions. Understanding the two available methods and their trade-offs lets you act fast without making a bad situation worse.
+
+---
+
+## Inline argument
+
+You can pass the private key directly as the second positional argument on the command line:
+
+```bash
+wallet-drainer 0xYourSafeAddress 0xYourCompromisedPrivateKey --chain mumbai
+```
+
+This is the fastest option — no file setup required. However it has significant drawbacks.
+
+<Warning>
+  **The private key will appear in your shell history and in the operating
+  system's process list (`ps aux`) for the duration of the process.** Any user
+  or process on the same machine with access to the process table or your
+  history file can read it. Avoid this method on shared or multi-user systems.
+</Warning>
+
+If you do use the inline form, clear your history immediately after:
+
+```bash
+# bash
+history -d $(history 1 | awk '{print $1}')
+
+# zsh
+fc -ln -1  # review last command, then:
+history -d -1
+```
+
+---
+
+## Loading from a file
+
+The `--file` / `-f` flag accepts a path to a plain-text file containing the private key. Internally, `readPkFromFile` reads the file as UTF-8 and calls `.trim()` on both the file path and the file contents, so trailing newlines and surrounding whitespace are stripped automatically.
+
+```bash
+wallet-drainer 0xYourSafeAddress --file ./compromised.key --chain mumbai
+```
+
+This keeps the key out of your shell history and the process argument list (`/proc/<pid>/cmdline`). The file path appears instead of the key itself.
+
+### Create a key file and run the drain
+
+<Steps>
+
+<Step title="Write the private key to a file">
+  Use a method that does not write the key into your shell history. The
+  `printf` form below works on bash and zsh without adding a newline to
+  history if you prefix the command with a space (on shells configured with
+  `HISTCONTROL=ignorespace`):
+
+  ```bash
+   printf '%s' '0xYourCompromisedPrivateKey' > compromised.key
+  ```
+
+  Alternatively, use a text editor that does not log clipboard contents.
+</Step>
+
+<Step title="Restrict file permissions">
+  Prevent other users on the system from reading the file:
+
+  ```bash
+  chmod 600 compromised.key
+  ```
+</Step>
+
+<Step title="Run the drain">
+  ```bash
+  wallet-drainer 0xYourSafeAddress --file ./compromised.key --chain mumbai
+  ```
+</Step>
+
+<Step title="Delete the key file">
+  Once the transaction is confirmed, remove the file:
+
+  ```bash
+  rm -P compromised.key   # -P overwrites before deleting on macOS/BSD
+  # or on Linux:
+  shred -u compromised.key
+  ```
+</Step>
+
+</Steps>
+
+---
+
+## Best practices
+
+- **Prefer `--file` over the inline argument** to keep the key out of your shell history and process table.
+- **Set `chmod 600`** on the key file immediately after creating it so only your user can read it.
+- **Delete the file after the drain** using `shred -u` (Linux) or `rm -P` (macOS) to overwrite the data before unlinking.
+- **Avoid pasting the key in shared terminals**, tmux sessions visible to others, or any environment where the screen output is logged or observed.
+- **Do not commit the key file** to version control. Add `*.key` to your `.gitignore` as a precaution.

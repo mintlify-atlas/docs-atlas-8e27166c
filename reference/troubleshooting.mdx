@@ -1,0 +1,110 @@
+---
+title: "Troubleshooting common wallet-drainer errors"
+description: "Solutions for common wallet-drainer errors: invalid chain name, provider connection failures, legacy gas model errors, and zero balance edge cases."
+---
+
+Most failures in `wallet-drainer` surface as a short error message printed to stderr. The root cause is almost always one of three things: a mis-typed argument, an unreachable or incompatible RPC endpoint, or a wallet balance that is too low to cover gas. Use the `--verbose` (`-v`) flag to see the full error object alongside the diagnostic values the tool computed before failing.
+
+## Common errors
+
+<AccordionGroup>
+  <Accordion title='"Invalid chain name: <name>"'>
+    **Where it comes from:** `getChainByName()` in `src/config/chains.ts` throws this error when the string you passed to `--chain` does not match any entry in the built-in chain list.
+
+    **How to fix it:** Check the spelling of your chain name against the supported chains list. Chain names are case-sensitive and use hyphens, not underscores or spaces.
+
+    See [Supported EVM chains and network names](/configuration/supported-chains) for the complete list of valid values.
+
+    ```bash
+    # Wrong
+    wallet-drainer <address> --chain=Mumbai
+
+    # Correct
+    wallet-drainer <address> --chain=mumbai
+    ```
+  </Accordion>
+
+  <Accordion title='"Error while fetching data from provider"'>
+    **Where it comes from:** `eip1559GasModelOverrides()` in `src/commands/gasEstimator.ts` catches any exception thrown by the concurrent `Promise.all` that fetches balance, nonce, and fee data. If the RPC is unreachable or returns an unexpected response, this error is printed and the process exits with code 1.
+
+    **How to fix it:**
+
+    - Check your internet connection and confirm the RPC host is reachable.
+    - Try a different public RPC by passing `--rpc <url>` with a known-good endpoint for your chain.
+    - Run with `--verbose` to see the underlying network error from ethers.js.
+
+    ```bash
+    wallet-drainer <address> --chain=mumbai --verbose
+    ```
+  </Accordion>
+
+  <Accordion title='"Legacy gas model not implemented"'>
+    **Where it comes from:** `legacyGasModelOverrides()` in `src/commands/gasEstimator.ts` always throws this error. It is called when the selected chain has `legacyGasModel: true` in its config — currently only `bsc-testnet`.
+
+    **How to fix it:** Do not use `bsc-testnet`. Choose any other supported chain, or supply a `--rpc` URL that points to an EIP-1559-compatible network. If you genuinely need to drain on BSC testnet, provide a custom RPC pointing to an EIP-1559 endpoint and use a chain name that does not have `legacyGasModel: true` set.
+
+    ```bash
+    # bsc-testnet will always fail
+    wallet-drainer <address> --chain=bsc-testnet   # throws
+
+    # Use a different chain instead
+    wallet-drainer <address> --chain=mumbai
+    ```
+  </Accordion>
+
+  <Accordion title='"Invalid pk"'>
+    **Where it comes from:** `drainWallet()` in `src/index.ts` throws this error when neither `private_key` (the second positional argument) nor `--file` is provided. Both values are empty strings by default, so the guard `if (!compromised_pk && !file)` triggers.
+
+    **How to fix it:** Supply the private key either as the second positional argument or via `--file`:
+
+    ```bash
+    # As a positional argument
+    wallet-drainer <emergency_address> 0xYOUR_PRIVATE_KEY --chain=mumbai
+
+    # Via a file
+    wallet-drainer <emergency_address> --file /path/to/pk.txt --chain=mumbai
+    ```
+  </Accordion>
+
+  <Accordion title='"Invalid overrides"'>
+    **Where it comes from:** `transferNativeAssets()` in `src/commands/index.ts` throws this error when `getDrainTxOverrides()` returns a falsy value. In practice this happens when the gas estimator call fails in a way that does not throw but still returns nothing — typically a transient RPC issue.
+
+    **How to fix it:** Retry the command. If the error persists, run with `--verbose` to expose the underlying provider error, then try a different RPC endpoint with `--rpc`.
+
+    ```bash
+    wallet-drainer <address> --chain=mumbai --verbose
+    ```
+  </Accordion>
+
+  <Accordion title="Transfer value is zero or negative">
+    **Where it comes from:** This is not a thrown error — it is a silent edge case. If `walletBalance` is less than or equal to `totalTxCost` (i.e. less than `estimatedGasPrice × 21000`), `transferValue` will be zero or negative. The tool does not yet guard against this; the transaction will be submitted on-chain and will fail, consuming whatever small balance remains.
+
+    **How to fix it:** Ensure the wallet holds enough native currency to cover at least one transfer worth of gas. The required amount depends on current base fees on the target chain. Run with `--verbose` to see the computed `total tx cost` before the transaction is sent, and top up the wallet if needed.
+
+    ```bash
+    # --verbose shows: "total tx cost: 0.000X ETH"
+    wallet-drainer <address> --chain=mumbai --verbose
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Using verbose mode
+
+Pass `--verbose` or `-v` to enable debug output. When active, `initVerboseLog()` replaces the no-op `console.debug` with a real logger that prints to stdout.
+
+```bash
+wallet-drainer <emergency_address> <private_key> --chain=mumbai --verbose
+```
+
+With `--verbose` enabled, the tool prints the following diagnostic information:
+
+- **Chain name** — confirms which chain was resolved by `getChainByName()`
+- **Estimated gas price** — `lastBaseFeePerGas + maxPriorityFeePerGas` in ETH
+- **Max priority fee per gas** — the tip component of the fee in ETH
+- **Total tx cost** — `estimatedGasPrice × 21000` in ETH
+- **Sender address** — the address derived from the private key
+- **Recipient address** — the `emergency_address` the funds will be sent to
+
+<Tip>
+  Always run with `--verbose` first to verify the computed transaction parameters before the transfer is executed. Confirm the sender address matches your compromised wallet and the recipient matches your emergency address before proceeding without the flag.
+</Tip>
